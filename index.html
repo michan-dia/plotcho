@@ -2782,8 +2782,11 @@ function toast(msg,action){
 }
 
 /* ================= bulk input ================= */
+const SEC_LINE=/^[ \t　]*【([^】\n]+)】[ \t　]*$/;
 function splitBlocks(text){
-  return text.replace(/\r\n?/g,'\n').split(/\n(?:[ \t　]*\n)+/).map(s=>s.replace(/^\s*\n|\n\s*$/g,'').replace(/^[ \t　]+$/,'')).filter(s=>s.trim());
+  // 【…】だけの行は、前後に空行がなくても1つの区切りとして分ける
+  text=text.replace(/\r\n?/g,'\n').replace(/^[ \t　]*【[^】\n]+】[ \t　]*$/gm,m=>'\n\n'+m.trim()+'\n\n');
+  return text.split(/\n(?:[ \t　]*\n)+/).map(s=>s.replace(/^\s*\n|\n\s*$/g,'').replace(/^[ \t　]+$/,'')).filter(s=>s.trim());
 }
 function matchChar(n){
   n=n.replace(/[\s　]/g,''); if(!n) return null;
@@ -2818,10 +2821,11 @@ function openBulk(secId){
   const smart=h('input',{type:'checkbox',id:'bulkSmart',checked:true});
   const sceneIn=h('input',{id:'bulkScene',placeholder:'空なら最後のシーンに追加',style:'height:34px;border:1px solid var(--line);border-radius:8px;background:var(--sheet-2);padding:0 8px;min-width:0'});
   const count=h('p',{class:'count',style:'margin:0'});
-  const upd=()=>{ const n=splitBlocks(ta.value).length; count.replaceChildren(h('b',null,n),' 枚のカードに分かれます'); };
+  const upd=()=>{ const bs=splitBlocks(ta.value); const ns=bs.filter(b=>SEC_LINE.test(b)).length;
+    count.replaceChildren(h('b',null,bs.length-ns),' 枚のカードに分かれます', ns?h('span',null,'（新しい区切り ',h('b',null,ns),' 個）'):''); };
   ta.addEventListener('input',upd); upd();
   modal({title:'まとめて入力',body:[
-    h('p',{class:'hint',style:'margin:0'},'空行を1行はさむと、そこで別のカードに分かれます。'),
+    h('p',{class:'hint',style:'margin:0'},'空行を1行はさむと、そこで別のカードに分かれます。【　】だけの行は、新しい区切りになります。'),
     ta, count,
     h('div',{class:'field-row'},
       h('label',null,'入れる区切り',secSel),
@@ -2833,19 +2837,28 @@ function openBulk(secId){
     {label:'キャンセル',fn:c=>c()},
     {label:'カードを追加',primary:true,fn:close=>{
       const blocks=splitBlocks(ta.value); if(!blocks.length){ ta.focus(); return; }
-      const sec=P().sections.find(s=>s.id===secSel.value); if(!sec) return;
+      let sec=P().sections.find(s=>s.id===secSel.value); if(!sec) return;
       const alt=spkSel.value==='__alt'; const chars=P().chars; let ai=0;
       let scene; if(sceneIn.value.trim()){ scene=newScene(sceneIn.value.trim());
         if(sec.scenes.length===1&&!sec.scenes[0].title&&!sec.scenes[0].cards.length) sec.scenes=[];
         sec.scenes.push(scene); } else scene=lastScene(sec);
+      const p=P(); let at=p.sections.indexOf(sec), nSec=0, nCard=0, first=sec;
+      const used=new Set(p.sections.map(x=>x.hue));
       for(const b of blocks){
+        const sm=b.match(SEC_LINE);
+        if(sm){ // 【…】の行 → その名前の区切りを、すぐ後ろに作る
+          const hue=(HUES.find(x=>!used.has(x[0]))||HUES[(p.sections.length)%HUES.length])[0]; used.add(hue);
+          const ns={id:rid('s'),title:sm[1].trim(),hue,pages:0,scenes:[newScene()]};
+          p.sections.splice(++at,0,ns); scene=ns.scenes[0]; sec=ns; nSec++; continue;
+        }
+        nCard++;
         const spk=alt?chars[ai%2].id:spkSel.value;
         const c=parseBlock(b,{type:typeSel.value,speaker:spk,smart:smart.checked});
         if(alt&&c.type==='serif'&&c.speaker===chars[ai%2].id) ai++;
         scene.cards.push(c);
       }
       touch(); renderBoard(); updateStats(); close();
-      toast(`${blocks.length}枚のカードを「${sec.title||'区切り'}」に追加しました`);
+      toast(nSec?`${nCard}枚のカードと、${nSec}個の区切りを追加しました`:`${nCard}枚のカードを「${first.title||'区切り'}」に追加しました`);
     }}
   ]});
 }

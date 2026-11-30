@@ -1,7 +1,7 @@
 {
- "version": "plotcho-v32",
+ "version": "plotcho-v33",
  "desktop": "1.6.0",
- "date": "2026-11-08",
+ "date": "2026-11-30",
  "files": [
   "drive.js",
   "help.html",
