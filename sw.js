@@ -1,5 +1,5 @@
 /* プロット帖 — オフラインでも開けるようにするための仕組み */
-var VERSION = 'plotcho-v33';
+var VERSION = 'plotcho-v35';
 var FILES = [
   './',
   './index.html',

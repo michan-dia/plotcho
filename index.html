@@ -894,7 +894,7 @@ function leaveSeries(p){
 }
 function blankProject(title='無題のプロット'){
   return normalize({id:rid('p'),title,layout:'cols',createdAt:Date.now(),chars:[],
-    sections:[['起','s1'],['承','s2'],['転','s3'],['結','s4']].map(([t,hue])=>({id:rid('s'),title:t,hue,pages:0,cards:[]}))});
+    sections:[]}); // 区切りなしから始める(「＋ 区切りを追加」で作る)
 }
 // 前のサンプルがそのまま残っていたら、新しいサンプルに置き換える
 const OLD_SAMPLES=['雨宿りの花屋（サンプル）','ブラックは苦手です（サンプル）','推しが隣に越してきた（サンプル）'];
@@ -2799,6 +2799,9 @@ function matchChar(n){
 function parseBlock(b,def){
   let type=def.type, speaker=def.speaker, text=b;
   if(def.smart){
+    // 頭に▼ → ト書き・メモ
+    const tg=text.match(/^[ \t　]*▼[ \t　]*([\s\S]*)$/);
+    if(tg) return {id:rid('k'),type:'memo',speaker:'',text:tg[1].trim()};
     let m=text.match(/^([^\n「『（(：:]{1,16})[：:][ \t　]*([\s\S]+)$/);
     if(m){ const id=matchChar(m[1]); if(id){ speaker=id; text=m[2]; if(type!=='mono') type='serif'; } }
     m=text.match(/^([^\n「『（(]{1,16})[「『]([\s\S]*)[」』]$/);
@@ -2832,7 +2835,7 @@ function openBulk(secId){
       h('label',null,'新しいシーン名',sceneIn),
       h('label',null,'種類',typeSel),
       h('label',null,'話者',spkSel)),
-    h('label',{class:'opt-grid'},h('span',{style:'display:flex;gap:6px;align-items:center'},smart,'「名前「…」」「名前：…」「（…）」の書き方から話者と種類を読み取る'))
+    h('label',{class:'opt-grid'},h('span',{style:'display:flex;gap:6px;align-items:center'},smart,'「名前「…」」「名前：…」「（…）」「▼…」の書き方から話者と種類を読み取る'))
   ],actions:[
     {label:'キャンセル',fn:c=>c()},
     {label:'カードを追加',primary:true,fn:close=>{
